@@ -226,6 +226,7 @@
     } catch (e) { }
   }
   function hud(popId) {
+    try { dockUp(); } catch (e) { }
     $('#cShards').innerHTML = I.star + '<span>' + S.shards + '</span>'; { const g = canClaim(), c = $('#cShards'); c.classList.toggle('gift', g); if (g) c.insertAdjacentHTML('beforeend', '<em class="gdot">🎁</em>'); c.title = g ? 'A prize is ready. Tap to open it.' : 'Stars'; }
     $('#cHearts').innerHTML = I.heart + '<span>' + S.hearts + '</span>'; { const w = worked(), c = $('#cStreak'); c.innerHTML = DAYPOW(w); c.title = w + (w === 1 ? ' day' : ' days') + ' practiced' + (liveStreak() > 1 ? ', ' + liveStreak() + ' in a row' : ''); }
     if (popId) { const e = $('#' + popId); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
@@ -305,7 +306,7 @@
   const unsimplified = (b) => { if (!b.includes('/')) return false; const [a, c] = b.split('/').map((v) => Math.abs(+v)); return Number.isInteger(a) && Number.isInteger(c) && GEN.gcd(a, c) > 1; };
 
   /* ---------- screens ---------- */
-  function set(html, name) { screen = name; const hc = document.getElementById('homeChip'); if (hc) hc.hidden = name === 'home'; const zc = document.getElementById('zhChip'); if (zc) zc.hidden = name === 'zh' || !window.ChineseCorner; const mc = document.getElementById('mathChip'); if (mc) mc.hidden = name !== 'zh'; keyH = null; if (zhOn) { try { window.ChineseCorner.unmount(); } catch (e) { } zhOn = false; } app.innerHTML = html; scrollTo(0, 0); }
+  function set(html, name) { screen = name; const hc = document.getElementById('homeChip'); if (hc) hc.hidden = name === 'home'; const zc = document.getElementById('zhChip'); if (zc) zc.hidden = name === 'zh' || !window.ChineseCorner; const mc = document.getElementById('mathChip'); if (mc) mc.hidden = name !== 'zh'; keyH = null; if (zhOn) { try { window.ChineseCorner.unmount(); } catch (e) { } zhOn = false; } app.innerHTML = html; scrollTo(0, 0); dockUp(); }
   let zhOn = false;
   const curUnit = () => ALG[Math.min(S.alg.u, ALG.length - 1)];
 
@@ -341,7 +342,21 @@
   const canClaim = () => (S.free > 0 || S.shards >= COST) && CARDS.some((c) => !S.cards.includes(c.id));
   const PRIZE = () => canClaim() ? `<section class="prize"><div class="pgift">🎁</div><div class="ptxt"><b>A prize is ready!</b><span>${S.free ? 'You earned a free discovery.' : 'You have ' + S.shards + ' stars. ' + COST + ' opens a prize.'} Open it to meet a new fox, cat or dog friend.</span></div><button type="button" class="btn claim">Open my prize</button></section>` : '';
   /* friends she has collected sit on the home picture with Huli (newest first) */
-  const FRIENDS = () => { const got = S.cards.map((id) => CARDS.find((c) => c.id === id)).filter(Boolean).reverse(); if (!got.length) return ''; const show = got.slice(0, 5); return `<div class="friends" aria-label="Friends you have found"><small>Trail friends</small><div class="frow">${show.map((c) => `<button type="button" class="fr" data-card="${c.id}" aria-label="${c.name}">${head(c)}</button>`).join('')}${got.length > show.length ? `<a href="#" class="fr more seebook">+${got.length - show.length}</a>` : ''}</div></div>`; };
+  /* Badge collection: every animal she has found stays in view as a round badge at the foot of each page.
+     Foxes come first on math pages and cats first in the Chinese corner. Tap a badge to see its card. */
+  let dockKey = '';
+  function dockUp() {
+    const el = document.getElementById('dock'); if (!el) return;
+    const key = screen + '|' + (S.placed ? 1 : 0) + '|' + S.cards.join(','); if (key === dockKey) return; dockKey = key;
+    if (screen === 'parent' || !S.placed) { el.hidden = true; return; }
+    const pref = screen === 'zh' ? 'cat' : screen === 'home' ? '' : 'fox';
+    let got = S.cards.map((id) => CARDS.find((c) => c.id === id)).filter(Boolean).reverse(); if (pref) got = got.filter((c) => c.k === pref).concat(got.filter((c) => c.k !== pref));
+    const show = got.slice(0, 6), left = CARDS.length - got.length;
+    el.dataset.screen = screen; el.hidden = false;
+    el.innerHTML = `<small>Badges<b>${got.length} of ${CARDS.length}</b></small>` + show.map((c) => `<button type="button" class="bdg" data-badge="${c.id}" aria-label="${esc(c.name)}" title="${esc(c.name)}">${head(c)}</button>`).join('') + (got.length > show.length ? `<span class="bdg q">+${got.length - show.length}</span>` : '') + (left ? '<span class="bdg q" title="More to find">?</span>'.repeat(got.length ? 1 : 3) : '');
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-badge]'); if (!b) return; const c = CARDS.find((x) => x.id === b.dataset.badge); if (c) showCard(c); });
+  const FRIENDS = () => { const got = S.cards.map((id) => CARDS.find((c) => c.id === id)).filter(Boolean).reverse(); if (!got.length) return ''; const show = got.slice(0, 5); return `<div class="friends" aria-label="Friends you have found"><small>My badges · ${got.length} of ${CARDS.length}</small><div class="frow">${show.map((c) => `<button type="button" class="fr" data-card="${c.id}" aria-label="${c.name}">${head(c)}</button>`).join('')}${got.length > show.length ? `<a href="#" class="fr more seebook">+${got.length - show.length}</a>` : ''}</div></div>`; };
   const LEGEND = () => LEVEL() + `<section class="keyrow" aria-label="What you collect">
 <div class="lg">${I.star}<div><b>Stars</b><span>1 for a right answer, 2 if you’re quick, and a few more for finishing. They add up every day. 60 opens a new fox, cat or dog in your sketchbook. <a href="#" class="seebook">See the sketchbook</a></span></div></div>
 <div class="lg">${I.heart}<div><b>Courage hearts</b><span>For getting it right after a miss, and for finishing a Chinese chat.${nextHeart() ? ' Reach <b>' + nextHeart() + '</b> to find a hidden fox, cat or dog.' : ''}</span></div></div>

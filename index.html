@@ -282,6 +282,19 @@ header.top,.top{background:linear-gradient(180deg,rgba(22,60,128,.9),rgba(26,70,
 .payin{color:var(--gold)!important}
 @media (max-width:480px){.payburst{width:120px;height:120px}.payburst b{font-size:46px}}
 @media (prefers-reduced-motion:reduce){.payburst,.payburst::before{animation:none}.payfly{display:none}}
+/* badge collection dock */
+#dock{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 14px;border-radius:999px;background:rgba(14,40,104,.74);border:1.5px solid rgba(255,255,255,.28);box-shadow:0 6px 18px rgba(5,15,50,.4);max-width:96vw}
+#dock[hidden]{display:none}
+#dock small{font-weight:800;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#ffe9a8;line-height:1.15;text-align:center;white-space:nowrap}
+#dock small b{display:block;font-size:14px;color:#fff;letter-spacing:0;text-transform:none}
+.bdg{flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden;border:3px solid #ffd45e;background:#17408f;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(5,15,50,.5);display:grid;place-items:center;animation:bdgbob 4s ease-in-out infinite}
+.bdg:nth-child(odd){animation-delay:-2s}
+.bdg svg{width:100%;height:100%;display:block}
+.bdg.q{border-style:dashed;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.08);color:#fff;font-weight:800;font-size:16px;animation:none;cursor:default}
+@keyframes bdgbob{50%{transform:translateY(-3px)}}
+@media(max-width:560px){#dock{bottom:6px;gap:5px;padding:4px 8px 4px 10px}.bdg{width:34px;height:34px;border-width:2px}#dock{display:none}}
+#dock[data-screen="home"]{display:none}
+@media(prefers-reduced-motion:reduce){.bdg{animation:none}}
 </style>
 </head>
 <body>
@@ -297,6 +310,7 @@ header.top,.top{background:linear-gradient(180deg,rgba(22,60,128,.9),rgba(26,70,
   <span class="chip daypow" id="cStreak" title="Days practiced"></span>
 </header>
 <main id="app"></main>
+<div id="dock" hidden></div>
 <canvas id="fx"></canvas>
 <div id="tt"></div>
 <script src="gen.js"></script>
