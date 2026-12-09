@@ -30,13 +30,65 @@
   try { hadLocal = !!localStorage.getItem(LS); } catch (e) { lsOK = false; }
   try { const raw = localStorage.getItem(LS); if (raw) { const o = JSON.parse(raw), old = (o.rs || 0) < RESET; S = fix(o); if (old) localStorage.setItem(LS, JSON.stringify(S)); } } catch (e) { }
   function save() {
-    S.ts = Date.now();
+    S.ts = Date.now(); store();
+    if (cloudOn()) { cDirty = true; cSoon(); }
+    if (db) { dbDirty = true; clearTimeout(dbTimer); dbTimer = setTimeout(push, 2500); }
+  }
+  function store() {
     const j = JSON.stringify(S);
     try { localStorage.setItem(LS, j); lsOK = localStorage.getItem(LS) === j; } catch (e) { lsOK = false; }
     try { localStorage.setItem(LS + '-copy', j); } catch (e) { }
     KEEP.put(j); try { setTag(); } catch (e) { }
-    if (db) { dbDirty = true; clearTimeout(dbTimer); dbTimer = setTimeout(push, 2500); }
   }
+  /* ---------- shared saving (the stand-alone copy only) ----------
+     One small online record, named by a long private family code that rides in the link (#k-code). Every device opened
+     with that link reads the record at start-up and writes to it after each change. Stars never go down through this:
+     when two copies differ they are combined with merge(), which keeps the larger numbers. */
+  const CLOUD = { pid: 'starlight-trail' };
+  let fam = '', cDirty = false, cBusy = false, cT = 0, cState = 'off', cLast = 0;
+  const cHost = () => /(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+  function famCode() { if (fam) return fam; try { const m = /^#k-([A-Za-z0-9]{20,64})$/.exec(location.hash); if (m) { fam = m[1]; localStorage.setItem(LS + '-fam', fam); } else fam = localStorage.getItem(LS + '-fam') || ''; } catch (e) { } return fam; }
+  const cloudOn = () => CLOUD.pid.charAt(0) !== '_' && cHost() && !!famCode();
+  const cUrl = (q) => 'https://firestore.googleapis.com/v1/projects/' + CLOUD.pid + '/databases/(default)/documents/trails/' + fam + (q ? '?' + q : '');
+  const cNum = (f) => +(f && (f.integerValue || f.doubleValue)) || 0;
+  async function cGet(light) {
+    const r = await fetch(cUrl(light ? 'mask.fieldPaths=ts&mask.fieldPaths=life' : ''), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw new Error('get ' + r.status);
+    const f = (await r.json()).fields || {}; return { ts: cNum(f.ts), life: cNum(f.life), json: f.json ? f.json.stringValue : '' };
+  }
+  async function cPut() {
+    const r = await fetch(cUrl(''), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { ts: { integerValue: String(S.ts) }, life: { integerValue: String(Math.round(S.life || 0)) }, json: { stringValue: JSON.stringify(S) } } }) });
+    if (!r.ok) throw new Error('put ' + r.status);
+  }
+  const cHas = () => (S.life || 0) > 0 || S.placed;
+  const cShow = () => { try { const e = document.getElementById('cst'); if (e) e.textContent = !cloudOn() ? '' : cState === 'ok' ? 'Saved online ✓' : cState === 'offline' ? 'Offline: saved on this device, will sync later' : 'Checking online copy…'; } catch (e) { } };
+  function cSoon() { clearTimeout(cT); cT = setTimeout(cPush, 3000); }
+  function cTake(c) { // bring the online copy in; combine when this device has changes the online copy has not seen
+    const o = fix(JSON.parse(c.json)), mine = (S.ts || 0) > (S.sy || 0) && cHas();
+    if (mine) { const pin = S.pin; S = merge(S, o); S.pin = S.pin || pin; S.ts = Date.now(); cDirty = true; } else { const pin = S.pin, snd = S.sound; S = o; if (!S.pin) S.pin = pin; S.sound = snd; }
+    S.sy = c.ts; store(); try { hud(); if (screen === 'home') home(); } catch (e) { }
+  }
+  async function cPull() {
+    if (!cloudOn() || cBusy) return; cBusy = true;
+    try {
+      const c = await cGet(false);
+      if (c && c.json && (c.ts > (S.sy || 0) || c.life > (S.life || 0))) cTake(c);
+      else if (cHas() && (!c || (S.ts || 0) > c.ts)) cDirty = true;
+      cState = 'ok'; cLast = Date.now();
+    } catch (e) { cState = 'offline'; }
+    cBusy = false; cShow(); if (cDirty) cSoon();
+  }
+  async function cPush() {
+    if (!cloudOn() || !cDirty) return; if (cBusy) return cSoon(); cBusy = true; cDirty = false;
+    try {
+      const c = await cGet(true);
+      if (c && (c.ts > (S.sy || 0) || c.life > (S.life || 0))) { const full = await cGet(false); if (full && full.json) { S.ts = Math.max(S.ts || 0, (S.sy || 0) + 1); cTake(full); cDirty = false; } }
+      if (cHas()) { await cPut(); S.sy = S.ts; store(); }
+      cState = 'ok'; cLast = Date.now();
+    } catch (e) { cDirty = true; cState = 'offline'; }
+    cBusy = false; cShow(); if (cDirty) { clearTimeout(cT); cT = setTimeout(cPush, cState === 'ok' ? 3000 : 20000); }
+  }
+  addEventListener('online', () => { if (cDirty) cSoon(); else cPull(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (cDirty) cPush(); } else if (screen === 'home' && Date.now() - cLast > 20000) cPull(); });
   async function push() {
     if (!db || dbBusy || !dbDirty) return; dbBusy = true; dbDirty = false;
     try { await db.doc('trail/progress').set({ json: JSON.stringify(S), ts: S.ts }); syncState = 'synced'; } catch (e) { syncState = 'local'; }
@@ -137,7 +189,7 @@
   const media = () => { try { if (!S.sound) { if (hush) hush.pause(); return; } if (!hush) { hush = new Audio(SIL); hush.loop = true; hush.setAttribute('playsinline', ''); hush.volume = 1; } if (hush.paused) { const pr = hush.play(); if (pr && pr.catch) pr.catch(() => { }); } } catch (e) { } };
   const wake = () => { media(); try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = .0001; o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .03); } catch (e) { } };
   ['pointerdown', 'touchend', 'click', 'keydown'].forEach((ev) => addEventListener(ev, wake, { passive: true }));
-  const BUILD = 'Dec 8 · 22:40';
+  const BUILD = 'Dec 9 · 08:10';
   // a loud test beep as a plain audio clip (the kind of sound a muted iPad still plays)
   const beepURI = () => { const sr = 8000, n = sr * .7 | 0, b = new Uint8Array(44 + n * 2), dv = new DataView(b.buffer), W = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
     W(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); W(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); W(36, 'data'); dv.setUint32(40, n * 2, true);
@@ -149,7 +201,7 @@
     document.body.appendChild(ov);
     const L = ov.querySelector('#sckLog'), log = (s) => { L.textContent += s + '\n'; };
     const run = () => {
-      L.textContent = ''; log('version: ' + BUILD); log('sound switch: ' + (S.sound ? 'on' : 'OFF')); log('saving: main ' + (lsOK ? 'ok' : 'FAILED') + ', second copy ' + (idbOK ? 'ok' : 'none') + (backFrom ? ', restored from ' + backFrom : '') + (location.hash.indexOf('#p1-') === 0 ? ', address copy ok' : ', address copy none') + (S.ts ? ', last saved ' + new Date(S.ts).toLocaleString() : ', nothing saved yet'));
+      L.textContent = ''; log('version: ' + BUILD); log('sound switch: ' + (S.sound ? 'on' : 'OFF')); log('saving: main ' + (lsOK ? 'ok' : 'FAILED') + ', second copy ' + (idbOK ? 'ok' : 'none') + (backFrom ? ', restored from ' + backFrom : '') + (cloudOn() ? ', online copy ' + cState + (cLast ? ' at ' + new Date(cLast).toLocaleTimeString() : '') : location.hash.indexOf('#p1-') === 0 ? ', address copy ok' : ', address copy none') + (S.ts ? ', last saved ' + new Date(S.ts).toLocaleString() : ', nothing saved yet'));
       try { const a = new Audio(beepURI()); a.volume = 1; const pr = a.play(); if (pr && pr.then) pr.then(() => log('beep clip: playing'), (e) => log('beep clip: BLOCKED (' + (e && e.name) + ')')); else log('beep clip: started'); } catch (e) { log('beep clip: error ' + e); }
       try { log('quiet helper clip: ' + (hush ? (hush.paused ? 'paused' : 'running') : 'not started')); } catch (e) { }
       try {
@@ -315,8 +367,8 @@ ${nextMile() && worked() ? `<p class="mile"><span>${nextMile()[0] - worked()} mo
 <section class="card"><div class="row between" style="margin-bottom:12px"><div><h2 style="font-size:22px">Field sketchbook</h2><span class="mute">${S.cards.length} of ${CARDS.length} foxes, cats and dogs found</span></div>
 <button class="btn gold sm" id="summon" ${S.shards >= COST || S.free ? '' : 'disabled'}>${S.free ? 'Free discovery (' + S.free + ')' : 'Discover one · ' + COST + ' stars'}</button></div>
 <div class="cardrow">${CARDS.map((c) => S.cards.includes(c.id) ? `<button class="mini" data-card="${c.id}" aria-label="${c.name}">${head(c)}</button>` : `<div class="mini lock">?</div>`).join('')}</div></section>
-<div class="foot"><button id="snd">Sound: ${S.sound ? 'on' : 'off'}</button><button id="par">Parent view</button><button id="sck">Sound check</button></div>`, 'home');
-    paintScene($('.scn'));
+<div class="foot"><button id="snd">Sound: ${S.sound ? 'on' : 'off'}</button><button id="par">Parent view</button><button id="sck">Sound check</button><span id="cst" class="soft" style="margin-left:8px;font-size:13px"></span></div>`, 'home');
+    paintScene($('.scn')); cShow();
     setTimeout(checkMiles, 500);
     const go = $('#go'); if (go) go.onclick = () => { sound('tap'); startNext(); };
     $$('[data-bonus]').forEach((b) => b.onclick = () => runPart(b.dataset.bonus, true));
@@ -342,7 +394,7 @@ ${nextMile() && worked() ? `<p class="mile"><span>${nextMile()[0] - worked()} mo
     set(`<section class="hero"><div class="heroL"><span class="eyebrow">Welcome</span><h1>A short walk under the evening sky.</h1>
 <p class="say">I’m Huli. Before we set off, I’d like to see what you already know so the trail starts in the right place. It takes about five minutes and it is not a test. Just give each one your best try.</p>
 <div class="duo"><button class="big math" id="go"><b>Math</b><span>Find my starting point</span></button>${window.ChineseCorner ? `<button class="big zh" id="zh"><b>中文 Chinese</b><span>Chat with 小月 and 小白</span></button>` : ''}</div></div>
-<div class="scene">${scene()}<i class="comet"></i></div></section>${LEGEND()}<div class="foot"><button id="par">Parent view</button><button id="sck">Sound check</button></div>`, 'home');
+<div class="scene">${scene()}<i class="comet"></i></div></section>${LEGEND()}<div class="foot"><button id="par">Parent view</button><button id="sck">Sound check</button><span id="cst" class="soft" style="margin-left:8px;font-size:13px"></span></div>`, 'home');
     paintScene($('.scn')); $('#go').onclick = placement; $('#par').onclick = pinGate; if ($('#zh')) $('#zh').onclick = openZh;
   }
 
@@ -652,7 +704,7 @@ ${slow.length ? `<p style="margin:10px 0 0;font-size:15px"><b>Slowest right now:
 <div class="stuck">${S.miss.length ? S.miss.slice(0, 12).map((m) => `<div><span class="mute">${esc(m.d)} · ${esc(m.t)}</span><br>${esc(m.q)}<br><span class="soft">Her answers: ${esc(m.y)}. Correct: ${esc(m.c)}</span></div>`).join('') : '<span class="soft">Nothing yet.</span>'}</div></section>
 ${zsum ? `<section class="card sec"><h3>${esc(z.title || 'Chinese corner')}</h3>${zsum}</section>` : ''}
 <section class="card sec"><h3>Levels and rewards</h3><p class="mute" style="margin:0 0 10px">A level is ${STEP} stars earned in math and Chinese together. Each finished level earns ${PAY}. Spending stars on sketchbook cards does not slow it down. Now on <b>Level ${lvNow().k} · ${lvName(lvNow().k)}</b>, ${lvNow().have} of ${STEP}.</p>${(S.lv && S.lv.log.length) ? '<div class="lvlog">' + S.lv.log.map((x) => `<div class="lvrow"><span><b>Level ${x.l} · ${lvName(x.l)}</b> finished on ${x.d} · ${PAY} earned</span><button class="btn sm lvr${x.r ? ' on' : ''}" data-l="${x.l}">${x.r ? PAY + ' given ✓' : 'Mark ' + PAY + ' given'}</button></div>`).join('') + '</div>' : '<p class="soft" style="margin:0">No level finished yet. The first graduation comes at ' + STEP + ' stars.</p>'}</section>
-<section class="card sec"><h3>Share and back up</h3><p class="mute" style="margin:0 0 10px">${syncState === 'synced' ? 'Signed in to Claude on this device: progress is also saved to your Claude account.' : 'Progress is saved in this browser on this device only.'} To carry progress to another device, copy the progress code here and paste it there.</p>
+<section class="card sec"><h3>Share and back up</h3><p class="mute" style="margin:0 0 10px">${cloudOn() ? '<b style="color:var(--ink)">Shared saving is on.</b> Every device opened with your family link shows the same stars' + (cLast ? ' (last checked ' + new Date(cLast).toLocaleTimeString() + ').' : '.') + ' <button class="btn sm" id="fl">Copy the family link</button>' : syncState === 'synced' ? 'Signed in to Claude on this device: progress is also saved to your Claude account.' : 'Progress is saved in this browser on this device only.'} To carry progress to another device, copy the progress code here and paste it there.</p>
 <div class="row"><button class="btn sm primary" id="xsh">Send progress to a parent</button><button class="btn sm" id="xs">Copy results for Google Sheets</button><button class="btn sm" id="xc">Copy progress code</button><button class="btn sm" id="xi">Paste a progress code</button></div><div id="xo" style="margin-top:10px"></div></section>
 <section class="card sec"><h3>Give back lost progress</h3><p class="mute" style="margin:0 0 10px">If stars went missing on this device, put them back here. Stars are added to what is here now and count toward the level. Days are added before today, so the day count and the streak carry on.</p>
 <div class="row"><label class="soft">Stars <input id="gbS" type="number" inputmode="numeric" min="0" max="5000" value="${S.life ? 80 : 170}" style="width:90px"></label><label class="soft">Days practiced before today <input id="gbD" type="number" inputmode="numeric" min="0" max="60" value="1" style="width:70px"></label><button class="btn sm primary" id="gb">Give back</button><span id="gbM" class="soft"></span></div></section>
@@ -674,6 +726,7 @@ ${zsum ? `<section class="card sec"><h3>${esc(z.title || 'Chinese corner')}</h3>
       S.shards += n; S.life += n; (S.back = S.back || []).push({ d: today(), n, days: add }); gradCheck(); save(); hud(); parent();
       const m = $('#gbM'); if (m) m.textContent = 'Done: ' + n + ' stars and ' + add + ' day' + (add === 1 ? '' : 's') + ' added.';
     };
+    if ($('#fl')) $('#fl').onclick = () => copy(location.origin + location.pathname + '#k-' + fam, 'Family link copied. Open it once on each device and save it there.');
     $('#am').onclick = () => { S.ans = S.ans === 'type' ? 'mc' : 'type'; save(); parent(); };
     $('#np').onclick = () => { S.pin = ''; pinGate(); };
     $('#rp').onclick = () => { S.placed = false; save(); home(); };
@@ -733,7 +786,7 @@ ${zsum ? `<section class="card sec"><h3>${esc(z.title || 'Chinese corner')}</h3>
     return o;
   }
   let tagT = 0, tagOK = '';
-  function setTag() { clearTimeout(tagT); tagT = setTimeout(() => { try { if (!S.life && !S.placed) { if (location.hash.indexOf('#p1-') === 0) location.replace('#start'); return; } const h = '#' + packTag(); if (location.hash !== h) location.replace(h); tagOK = h; } catch (e) { } }, 900); }
+  function setTag() { clearTimeout(tagT); tagT = setTimeout(() => { try { if (cloudOn()) return; if (!S.life && !S.placed) { if (location.hash.indexOf('#p1-') === 0) location.replace('#start'); return; } const h = '#' + packTag(); if (location.hash !== h) location.replace(h); tagOK = h; } catch (e) { } }, 900); }
   function readTag() {
     try {
       const o = unpackTag(location.hash); if (!o) return false;
@@ -744,6 +797,6 @@ ${zsum ? `<section class="card sec"><h3>${esc(z.title || 'Chinese corner')}</h3>
   }
   addEventListener('hashchange', readTag);
   $('#homeChip').onclick = () => { document.querySelectorAll('.ov').forEach((o) => o.remove()); save(); home(); };
-  addEventListener('resize', () => { size(); paintScene($('.scn')); }); size(); hud(); home(); readTag(); setTimeout(readTag, 1500); setTimeout(readTag, 5000);
-  window.Trail = { showGrad, home, award, heart, burst, sound, state: () => S, tag: packTag };
+  addEventListener('resize', () => { size(); paintScene($('.scn')); }); size(); hud(); home(); readTag(); setTimeout(readTag, 1500); setTimeout(readTag, 5000); famCode(); cPull();
+  window.Trail = { showGrad, home, award, heart, burst, sound, state: () => S, tag: packTag, cloud: () => ({ on: cloudOn(), state: cState, dirty: cDirty, last: cLast }), sync: () => cPush() };
 })();
