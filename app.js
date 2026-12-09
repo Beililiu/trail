@@ -345,16 +345,24 @@
   /* Badge collection: every animal she has found stays in view as a round badge at the foot of each page.
      Foxes come first on math pages and cats first in the Chinese corner. Tap a badge to see its card. */
   let dockKey = '';
-  function dockUp() {
+  function dockUp(force) {
     const el = document.getElementById('dock'); if (!el) return;
-    const key = screen + '|' + (S.placed ? 1 : 0) + '|' + S.cards.join(','); if (key === dockKey) return; dockKey = key;
-    if (screen === 'parent' || !S.placed) { el.hidden = true; return; }
+    const W = document.documentElement.clientWidth, H = innerHeight, key = screen + '|' + (S.placed ? 1 : 0) + '|' + S.cards.join(',') + '|' + W + 'x' + H; if (key === dockKey && !force) return; dockKey = key;
+    const mr = app.getBoundingClientRect(), pad = parseFloat(getComputedStyle(app).paddingLeft) || 0, m = mr.left + pad; // open space beside the box
+    if (screen === 'parent' || !S.placed || m < 44) { el.hidden = true; return; }
     const pref = screen === 'zh' ? 'cat' : screen === 'home' ? '' : 'fox';
     let got = S.cards.map((id) => CARDS.find((c) => c.id === id)).filter(Boolean).reverse(); if (pref) got = got.filter((c) => c.k === pref).concat(got.filter((c) => c.k !== pref));
-    const show = got.slice(0, 6), left = CARDS.length - got.length;
-    el.dataset.screen = screen; el.hidden = false;
-    el.innerHTML = `<small>Badges<b>${got.length} of ${CARDS.length}</b></small>` + show.map((c) => `<button type="button" class="bdg" data-badge="${c.id}" aria-label="${esc(c.name)}" title="${esc(c.name)}">${head(c)}</button>`).join('') + (got.length > show.length ? `<span class="bdg q">+${got.length - show.length}</span>` : '') + (left ? '<span class="bdg q" title="More to find">?</span>'.repeat(got.length ? 1 : 3) : '');
+    const size = Math.round(Math.max(34, Math.min(64, m - 14))), gap = Math.round(size * .2), top0 = (($('.top') && $('.top').getBoundingClientRect().height) || 60) + 14;
+    const per = Math.max(1, Math.floor((H - top0 - 8) / (size + gap))), room = per * 2 - 1, left = CARDS.length - got.length;
+    const items = [`<span class="bdg n" style="font-size:${Math.max(9, Math.round(size * .2))}px"><span>Badges<b style="font-size:${Math.round(size * .3)}px">${got.length}/${CARDS.length}</b></span></span>`];
+    const show = got.slice(0, got.length > room - 1 ? room - 2 : room - 1);
+    show.forEach((c) => items.push(`<button type="button" class="bdg" data-badge="${c.id}" aria-label="${esc(c.name)}" title="${esc(c.name)}">${head(c)}</button>`));
+    if (got.length > show.length) items.push(`<span class="bdg q" style="font-size:${Math.round(size * .3)}px">+${got.length - show.length}</span>`);
+    else if (left) for (let k = 0; k < (got.length ? 1 : 2); k++) items.push(`<span class="bdg q" style="font-size:${Math.round(size * .4)}px" title="More to find">?</span>`);
+    el.dataset.screen = screen; el.hidden = false; el.innerHTML = items.join('');
+    [...el.children].forEach((c, n) => { const col = n < per ? 0 : 1, row = col ? n - per : n; c.style.width = c.style.height = size + 'px'; c.style.top = (top0 + row * (size + gap)) + 'px'; c.style[col ? 'right' : 'left'] = Math.round((m - size) / 2) + 'px'; });
   }
+  addEventListener('resize', () => dockUp(true));
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-badge]'); if (!b) return; const c = CARDS.find((x) => x.id === b.dataset.badge); if (c) showCard(c); });
   const FRIENDS = () => { const got = S.cards.map((id) => CARDS.find((c) => c.id === id)).filter(Boolean).reverse(); if (!got.length) return ''; const show = got.slice(0, 5); return `<div class="friends" aria-label="Friends you have found"><small>My badges · ${got.length} of ${CARDS.length}</small><div class="frow">${show.map((c) => `<button type="button" class="fr" data-card="${c.id}" aria-label="${c.name}">${head(c)}</button>`).join('')}${got.length > show.length ? `<a href="#" class="fr more seebook">+${got.length - show.length}</a>` : ''}</div></div>`; };
   const LEGEND = () => LEVEL() + `<section class="keyrow" aria-label="What you collect">
