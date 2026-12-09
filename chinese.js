@@ -1306,7 +1306,7 @@ const Voice={zv:null,
   },
   // recorded lines (parent 2026-12-09: Mac voices Tingting for 小月, Rocko for 小白), used wherever there is no Claude voice (iPad, phone, family site); any line without a recording uses the device voice
   recKey(i){const t=String(i.text||'');let h=5381;for(const c of (i.who+'|'+t))h=((h*33)^c.codePointAt(0))>>>0;return h.toString(36);},
-  rec(i,rate,tok){return new Promise(res=>{let a;try{a=new Audio('zh-audio/'+this.recKey(i)+'.m4a');}catch(e){return res(false);}
+  rec(i,rate,tok){return new Promise(res=>{let a;try{a=new Audio('zh-audio/'+this.recKey(i)+'.m4a?v=az1');}catch(e){return res(false);}
     let started=false;const end=v=>{clearTimeout(tm);if(this.curA===a)this.curA=null;res(v);};const tm=setTimeout(()=>{if(!started){try{a.pause();}catch(e){}end(false);}},4000);
     try{a.preservesPitch=true;a.webkitPreservesPitch=true;}catch(e){}a.playbackRate=Math.max(.6,Math.min(1.3,rate||1));
     a.onplaying=()=>{started=true;if(tok===this.tok)mark(i.id);};a.onended=()=>{if(tok===this.tok)mark(null);end(true);};a.onerror=()=>end(started);a.onpause=()=>{if(!a.ended)end(started);};
