@@ -189,7 +189,7 @@
   const media = () => { try { if (!S.sound) { if (hush) hush.pause(); return; } if (!hush) { hush = new Audio(SIL); hush.loop = true; hush.setAttribute('playsinline', ''); hush.volume = 1; } if (hush.paused) { const pr = hush.play(); if (pr && pr.catch) pr.catch(() => { }); } } catch (e) { } };
   const wake = () => { media(); try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = .0001; o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .03); } catch (e) { } };
   ['pointerdown', 'touchend', 'click', 'keydown'].forEach((ev) => addEventListener(ev, wake, { passive: true }));
-  const BUILD = 'Dec 9 · 08:10';
+  const BUILD = 'Dec 9 · 21:05';
   // a loud test beep as a plain audio clip (the kind of sound a muted iPad still plays)
   const beepURI = () => { const sr = 8000, n = sr * .7 | 0, b = new Uint8Array(44 + n * 2), dv = new DataView(b.buffer), W = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
     W(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); W(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); W(36, 'data'); dv.setUint32(40, n * 2, true);
@@ -227,7 +227,7 @@
   }
   function hud(popId) {
     try { dockUp(); } catch (e) { }
-    $('#cShards').innerHTML = I.star + '<span>' + S.shards + '</span>'; { const g = canClaim(), c = $('#cShards'); c.classList.toggle('gift', g); if (g) c.insertAdjacentHTML('beforeend', '<em class="gdot">🎁</em>'); c.title = g ? 'A prize is ready. Tap to open it.' : 'Stars'; }
+    $('#cShards').innerHTML = I.star + '<span>' + lvNow().have + '</span>'; /* stars earned on this level: only goes up, starts again at each new level */ { const g = canClaim(), c = $('#cShards'); c.classList.toggle('gift', g); if (g) c.insertAdjacentHTML('beforeend', '<em class="gdot">🎁</em>'); c.title = g ? 'A badge is ready. Tap to open it.' : 'Stars earned on this level'; }
     $('#cHearts').innerHTML = I.heart + '<span>' + S.hearts + '</span>'; { const w = worked(), c = $('#cStreak'); c.innerHTML = DAYPOW(w); c.title = w + (w === 1 ? ' day' : ' days') + ' practiced' + (liveStreak() > 1 ? ', ' + liveStreak() + ' in a row' : ''); }
     if (popId) { const e = $('#' + popId); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
   }
@@ -324,7 +324,7 @@
     const o = overlay(`<div class="pow big"><svg viewBox="0 0 200 140" aria-hidden="true"><polygon points="${burstPts(16, 96, 66, .74)}" fill="#12254f" transform="translate(5 6)"/><polygon points="${burstPts(16, 96, 66, .74)}" fill="#ffd23f" stroke="#12254f" stroke-width="4" stroke-linejoin="round"/><polygon points="${burstPts(16, 80, 52, .78)}" fill="#fff8dc"/></svg><div class="powt"><b>${m[0]} DAYS!</b><span>WOW!</span></div></div>
 <h2 style="font-size:28px;margin-top:6px">${m[0]} days of practice!</h2>
 <p class="soft" style="margin:0">That is real dedication. Here is your prize.</p>
-<div class="tally"><div class="tile"><b>+${m[1]}</b><span>bonus stars</span></div><div class="tile"><b>+1</b><span>free sketchbook card</span></div></div>
+<div class="tally"><div class="tile"><b>+${m[1]}</b><span>bonus stars</span></div><div class="tile"><b>+1</b><span>bonus badge</span></div></div>
 <button class="btn" id="mok">Yay!</button>`);
     bigBurst(); sound('big'); o.querySelector('#mok').onclick = () => { o.remove(); home(); }; }
   const HMILES = [10, 25, 50, 100, 150, 200, 300, 400, 500];
@@ -334,13 +334,18 @@
     const o = overlay(`<div class="bigheart">${I.heart}<b>${m}</b></div>
 <h2 style="font-size:28px;margin-top:6px">${m} courage hearts!</h2>
 <p class="soft" style="margin:0">Every one of those is a time you kept going. A hidden fox, cat or dog is waiting for you.</p>
-<div class="tally"><div class="tile"><b>+1</b><span>free sketchbook card</span></div></div>
+<div class="tally"><div class="tile"><b>+1</b><span>bonus badge</span></div></div>
 <button class="btn" id="mok">Yay!</button>`);
     for (let i = 0; i < 5; i++) setTimeout(() => burst(innerWidth * (.2 + Math.random() * .6), innerHeight * (.2 + Math.random() * .4), 22, 'heart'), i * 170);
     sound('big'); o.querySelector('#mok').onclick = () => { o.remove(); home(); }; }
   /* a prize she can open right now: enough stars for a sketchbook animal, or a free discovery */
-  const canClaim = () => (S.free > 0 || S.shards >= COST) && CARDS.some((c) => !S.cards.includes(c.id));
-  const PRIZE = () => canClaim() ? `<section class="prize"><div class="pgift">🎁</div><div class="ptxt"><b>A prize is ready!</b><span>${S.free ? 'You earned a free discovery.' : 'You have ' + S.shards + ' stars. ' + COST + ' opens a prize.'} Open it to meet a new fox, cat or dog friend.</span></div><button type="button" class="btn claim">Open my prize</button></section>` : '';
+  /* Badges are free: one for every COST stars earned. S.spent counts the star badges already opened
+     (older saves paid with stars, so it starts as the number they bought). The star number never goes down. */
+  const spentOf = (x) => typeof x.spent === 'number' ? x.spent : Math.max(0, Math.floor(((x.life || 0) - (x.shards || 0)) / COST));
+  const due = () => { if (typeof S.spent !== 'number') S.spent = spentOf(S); return Math.max(0, Math.floor((S.life || 0) / COST) - S.spent); };
+  const toNext = () => COST - ((S.life || 0) % COST);
+  const canClaim = () => (S.free > 0 || due() > 0) && CARDS.some((c) => !S.cards.includes(c.id));
+  const PRIZE = () => canClaim() ? `<section class="prize"><div class="pgift">🎁</div><div class="ptxt"><b>A badge is ready!</b><span>${S.free ? 'You earned a bonus badge.' : 'Every ' + COST + ' stars earns a badge.'} Open it to meet a new fox, cat or dog friend.</span></div><button type="button" class="btn claim">Open my badge</button></section>` : '';
   /* friends she has collected sit on the home picture with Huli (newest first) */
   /* Badge collection: every animal she has found stays in view as a round badge at the foot of each page.
      Foxes come first on math pages and cats first in the Chinese corner. Tap a badge to see its card. */
@@ -366,7 +371,7 @@
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-badge]'); if (!b) return; const c = CARDS.find((x) => x.id === b.dataset.badge); if (c) showCard(c); });
   const FRIENDS = () => { const got = S.cards.map((id) => CARDS.find((c) => c.id === id)).filter(Boolean).reverse(); if (!got.length) return ''; const show = got.slice(0, 5); return `<div class="friends" aria-label="Friends you have found"><small>My badges · ${got.length} of ${CARDS.length}</small><div class="frow">${show.map((c) => `<button type="button" class="fr" data-card="${c.id}" aria-label="${c.name}">${head(c)}</button>`).join('')}${got.length > show.length ? `<a href="#" class="fr more seebook">+${got.length - show.length}</a>` : ''}</div></div>`; };
   const LEGEND = () => LEVEL() + `<section class="keyrow" aria-label="What you collect">
-<div class="lg">${I.star}<div><b>Stars</b><span>1 for a right answer, 2 if you’re quick, and a few more for finishing. They add up every day. 60 opens a new fox, cat or dog in your sketchbook. <a href="#" class="seebook">See the sketchbook</a></span></div></div>
+<div class="lg">${I.star}<div><b>Stars</b><span>1 for a right answer, 2 if you’re quick, and a few more for finishing. They only go up, and start again at each new level. Every 60 stars earns a new fox, cat or dog badge. <a href="#" class="seebook">See the sketchbook</a></span></div></div>
 <div class="lg">${I.heart}<div><b>Courage hearts</b><span>For getting it right after a miss, and for finishing a Chinese chat.${nextHeart() ? ' Reach <b>' + nextHeart() + '</b> to find a hidden fox, cat or dog.' : ''}</span></div></div>
 <div class="lg"><span class="chip daypow mini">${DAYPOW(worked())}</span><div><b>Days</b><span>Every day you practice counts, and the count never goes down.${nextMile() ? ' Reach <b>' + nextMile()[0] + '</b> for a prize.' : ''}${liveStreak() > 1 ? ' Now <b>' + liveStreak() + ' in a row</b>.' : ''}</span></div></div>
 </section>`;
@@ -388,7 +393,7 @@ ${nextMile() && worked() ? `<p class="mile"><span>${nextMile()[0] - worked()} mo
 <section class="card trail"><div class="row between"><h2 style="font-size:22px">Constellation trail</h2><span class="mute">Algebra I, ${S.alg.u} of ${ALG.length} constellations lit</span></div>${trailSVG()}
 <div class="cap"><b id="capN">${u.name}</b><div class="meter" aria-label="Progress in this unit"><i id="capM" style="width:${Math.min(100, us.pts / CLEAR * 100)}%"></i></div><span class="mute" id="capT">${S.alg.u >= ALG.length ? 'All lit' : Math.min(CLEAR, Math.floor(us.pts)) + ' of ' + CLEAR + ' to light it'}</span></div></section>
 <section class="card"><div class="row between" style="margin-bottom:12px"><div><h2 style="font-size:22px">Field sketchbook</h2><span class="mute">${S.cards.length} of ${CARDS.length} foxes, cats and dogs found</span></div>
-<button class="btn gold sm" id="summon" ${S.shards >= COST || S.free ? '' : 'disabled'}>${S.free ? 'Free discovery (' + S.free + ')' : 'Discover one · ' + COST + ' stars'}</button></div>
+<button class="btn gold sm" id="summon" ${due() || S.free ? '' : 'disabled'}>${due() || S.free ? 'Open a new badge (' + (due() + S.free) + ')' : 'Next badge in ' + toNext() + ' stars'}</button></div>
 <div class="cardrow">${CARDS.map((c) => S.cards.includes(c.id) ? `<button class="mini" data-card="${c.id}" aria-label="${c.name}">${head(c)}</button>` : `<div class="mini lock">?</div>`).join('')}</div></section>
 <div class="foot"><button id="snd">Sound: ${S.sound ? 'on' : 'off'}</button><button id="par">Parent view</button><button id="sck">Sound check</button><span id="cst" class="soft" style="margin-left:8px;font-size:13px"></span></div>`, 'home');
     paintScene($('.scn')); cShow();
@@ -669,7 +674,7 @@ ${PRIZE()}${unitUp ? `<div class="tip"><b>New constellation lit: ${unitUp.star}.
   addEventListener('click', (e) => { const t = e.target && e.target.closest ? e.target.closest('.claim, #cShards.gift') : null; if (t) { e.preventDefault(); summon(); } });
   function summon() {
     const left = CARDS.filter((c) => !S.cards.includes(c.id)); if (!left.length) return overlay('<h2>The sketchbook is full.</h2><p class="soft">Every fox, cat and dog has been found. More are on the way.</p>');
-    if (S.free) S.free--; else if (S.shards >= COST) S.shards -= COST; else return;
+    if (S.free) S.free--; else if (due() > 0) { S.spent++; S.shards = Math.max(0, (S.life || 0) - S.spent * COST); } else return;
     const c = pick(left); S.cards.push(c.id); save(); hud(); showCard(c, true); bigBurst(); sound('big');
   }
 
@@ -726,7 +731,7 @@ ${slow.length ? `<p style="margin:10px 0 0;font-size:15px"><b>Slowest right now:
 <section class="card sec"><h3>Where she got stuck</h3><p class="mute" style="margin:0 0 10px">Questions she missed twice or asked to see worked out. Each one came back later with new numbers.</p>
 <div class="stuck">${S.miss.length ? S.miss.slice(0, 12).map((m) => `<div><span class="mute">${esc(m.d)} · ${esc(m.t)}</span><br>${esc(m.q)}<br><span class="soft">Her answers: ${esc(m.y)}. Correct: ${esc(m.c)}</span></div>`).join('') : '<span class="soft">Nothing yet.</span>'}</div></section>
 ${zsum ? `<section class="card sec"><h3>${esc(z.title || 'Chinese corner')}</h3>${zsum}</section>` : ''}
-<section class="card sec"><h3>Levels and rewards</h3><p class="mute" style="margin:0 0 10px">A level is ${STEP} stars earned in math and Chinese together. Each finished level earns ${PAY}. Spending stars on sketchbook cards does not slow it down. Now on <b>Level ${lvNow().k} · ${lvName(lvNow().k)}</b>, ${lvNow().have} of ${STEP}.</p>${(S.lv && S.lv.log.length) ? '<div class="lvlog">' + S.lv.log.map((x) => `<div class="lvrow"><span><b>Level ${x.l} · ${lvName(x.l)}</b> finished on ${x.d} · ${PAY} earned</span><button class="btn sm lvr${x.r ? ' on' : ''}" data-l="${x.l}">${x.r ? PAY + ' given ✓' : 'Mark ' + PAY + ' given'}</button></div>`).join('') + '</div>' : '<p class="soft" style="margin:0">No level finished yet. The first graduation comes at ' + STEP + ' stars.</p>'}</section>
+<section class="card sec"><h3>Levels and rewards</h3><p class="mute" style="margin:0 0 10px">A level is ${STEP} stars earned in math and Chinese together. Each finished level earns ${PAY}. Badges are free: one for every 60 stars earned. Now on <b>Level ${lvNow().k} · ${lvName(lvNow().k)}</b>, ${lvNow().have} of ${STEP}.</p>${(S.lv && S.lv.log.length) ? '<div class="lvlog">' + S.lv.log.map((x) => `<div class="lvrow"><span><b>Level ${x.l} · ${lvName(x.l)}</b> finished on ${x.d} · ${PAY} earned</span><button class="btn sm lvr${x.r ? ' on' : ''}" data-l="${x.l}">${x.r ? PAY + ' given ✓' : 'Mark ' + PAY + ' given'}</button></div>`).join('') + '</div>' : '<p class="soft" style="margin:0">No level finished yet. The first graduation comes at ' + STEP + ' stars.</p>'}</section>
 <section class="card sec"><h3>Share and back up</h3><p class="mute" style="margin:0 0 10px">${cloudOn() ? '<b style="color:var(--ink)">Shared saving is on.</b> Every device opened with your family link shows the same stars' + (cLast ? ' (last checked ' + new Date(cLast).toLocaleTimeString() + ').' : '.') + ' <button class="btn sm" id="fl">Copy the family link</button>' : syncState === 'synced' ? 'Signed in to Claude on this device: progress is also saved to your Claude account.' : 'Progress is saved in this browser on this device only.'} To carry progress to another device, copy the progress code here and paste it there.</p>
 <div class="row"><button class="btn sm primary" id="xsh">Send progress to a parent</button><button class="btn sm" id="xs">Copy results for Google Sheets</button><button class="btn sm" id="xc">Copy progress code</button><button class="btn sm" id="xi">Paste a progress code</button></div><div id="xo" style="margin-top:10px"></div></section>
 <section class="card sec"><h3>Give back lost progress</h3><p class="mute" style="margin:0 0 10px">If stars went missing on this device, put them back here. Stars are added to what is here now and count toward the level. Days are added before today, so the day count and the streak carry on.</p>
@@ -765,6 +770,7 @@ ${zsum ? `<section class="card sec"><h3>${esc(z.title || 'Chinese corner')}</h3>
     o.alg.u = Math.max(a.alg.u, b.alg.u); o.placed = a.placed || b.placed; o.cards = [...new Set([...a.cards, ...b.cards])];
     { const la = a.lv || { n: 0, log: [] }, lb = b.lv || { n: 0, log: [] }, m = {}; [...la.log, ...lb.log].forEach((x) => { const y = m[x.l]; m[x.l] = y ? { l: x.l, d: x.d < y.d ? x.d : y.d, r: Math.max(x.r || 0, y.r || 0) } : x; }); o.lv = { n: Math.max(la.n, lb.n), log: Object.values(m).sort((x, y) => x.l - y.l) }; }
     for (const k of ['shards', 'life', 'stars', 'hearts', 'free']) o[k] = Math.max(a[k] || 0, b[k] || 0);
+    o.spent = Math.max(spentOf(a), spentOf(b));
     o.streak = (a.streak.last || '') >= (b.streak.last || '') ? a.streak : b.streak; o.streak.best = Math.max(a.streak.best, b.streak.best);
     o.sprint = { best: a.sprint.best && b.sprint.best ? Math.min(a.sprint.best, b.sprint.best) : a.sprint.best || b.sprint.best, runs: Math.max(a.sprint.runs, b.sprint.runs) };
     const seen = new Set(); o.miss = [...a.miss, ...b.miss].filter((m) => { const k = m.d + m.q + m.y; if (seen.has(k)) return false; seen.add(k); return true; }).sort((x, y) => y.d < x.d ? -1 : 1).slice(0, 40);
