@@ -189,7 +189,7 @@
   const media = () => { try { if (!S.sound) { if (hush) hush.pause(); return; } if (!hush) { hush = new Audio(SIL); hush.loop = true; hush.setAttribute('playsinline', ''); hush.volume = 1; } if (hush.paused) { const pr = hush.play(); if (pr && pr.catch) pr.catch(() => { }); } } catch (e) { } };
   const wake = () => { media(); try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = .0001; o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .03); } catch (e) { } };
   ['pointerdown', 'touchend', 'click', 'keydown'].forEach((ev) => addEventListener(ev, wake, { passive: true }));
-  const BUILD = 'Dec 9 · 21:05';
+  const BUILD = 'Dec 10 · 05:55';
   // a loud test beep as a plain audio clip (the kind of sound a muted iPad still plays)
   const beepURI = () => { const sr = 8000, n = sr * .7 | 0, b = new Uint8Array(44 + n * 2), dv = new DataView(b.buffer), W = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
     W(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); W(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); W(36, 'data'); dv.setUint32(40, n * 2, true);
@@ -333,7 +333,7 @@
     HMILES.forEach((x) => { if (S.hearts >= x) S.hmiles[x] = 1; }); S.free++; save();
     const o = overlay(`<div class="bigheart">${I.heart}<b>${m}</b></div>
 <h2 style="font-size:28px;margin-top:6px">${m} courage hearts!</h2>
-<p class="soft" style="margin:0">Every one of those is a time you kept going. A hidden fox, cat or dog is waiting for you.</p>
+<p class="soft" style="margin:0">Every one of those is a time you kept going. A hidden badge is waiting for you.</p>
 <div class="tally"><div class="tile"><b>+1</b><span>bonus badge</span></div></div>
 <button class="btn" id="mok">Yay!</button>`);
     for (let i = 0; i < 5; i++) setTimeout(() => burst(innerWidth * (.2 + Math.random() * .6), innerHeight * (.2 + Math.random() * .4), 22, 'heart'), i * 170);
@@ -345,34 +345,34 @@
   const due = () => { if (typeof S.spent !== 'number') S.spent = spentOf(S); return Math.max(0, Math.floor((S.life || 0) / COST) - S.spent); };
   const toNext = () => COST - ((S.life || 0) % COST);
   const canClaim = () => (S.free > 0 || due() > 0) && CARDS.some((c) => !S.cards.includes(c.id));
-  const PRIZE = () => canClaim() ? `<section class="prize"><div class="pgift">🎁</div><div class="ptxt"><b>A badge is ready!</b><span>${S.free ? 'You earned a bonus badge.' : 'Every ' + COST + ' stars earns a badge.'} Open it to meet a new fox, cat or dog friend.</span></div><button type="button" class="btn claim">Open my badge</button></section>` : '';
+  const PRIZE = () => canClaim() ? `<section class="prize"><div class="pgift">🎁</div><div class="ptxt"><b>A badge is ready!</b><span>${S.free ? 'You earned a bonus badge.' : 'Every ' + COST + ' stars earns a badge.'} Open it to see what you got: an animal, a treat, an instrument or mog friend.</span></div><button type="button" class="btn claim">Open my badge</button></section>` : '';
   /* friends she has collected sit on the home picture with Huli (newest first) */
   /* Badge collection: every animal she has found stays in view as a round badge at the foot of each page.
      Foxes come first on math pages and cats first in the Chinese corner. Tap a badge to see its card. */
   let dockKey = '';
   function dockUp(force) {
     const el = document.getElementById('dock'); if (!el) return;
-    const W = document.documentElement.clientWidth, H = innerHeight, key = screen + '|' + (S.placed ? 1 : 0) + '|' + S.cards.join(',') + '|' + W + 'x' + H; if (key === dockKey && !force) return; dockKey = key;
-    const mr = app.getBoundingClientRect(), pad = parseFloat(getComputedStyle(app).paddingLeft) || 0, m = mr.left + pad; // open space beside the box
-    if (screen === 'parent' || !S.placed || m < 44) { el.hidden = true; return; }
-    const pref = screen === 'zh' ? 'cat' : screen === 'home' ? '' : 'fox';
+    const W = document.documentElement.clientWidth, key = screen + '|' + (S.placed ? 1 : 0) + '|' + S.cards.join(',') + '|' + W; if (key === dockKey && !force) return; dockKey = key;
+    if (screen === 'parent' || !S.placed) { el.hidden = true; return; }
+    const pref = screen === 'zh' ? 'cat' : '';
     let got = S.cards.map((id) => CARDS.find((c) => c.id === id)).filter(Boolean).reverse(); if (pref) got = got.filter((c) => c.k === pref).concat(got.filter((c) => c.k !== pref));
-    const size = Math.round(Math.max(34, Math.min(64, m - 14))), gap = Math.round(size * .2), top0 = (($('.top') && $('.top').getBoundingClientRect().height) || 60) + 14;
-    const per = Math.max(1, Math.floor((H - top0 - 8) / (size + gap))), room = per * 2 - 1, left = CARDS.length - got.length;
-    const items = [`<span class="bdg n" style="font-size:${Math.max(9, Math.round(size * .2))}px"><span>Badges<b style="font-size:${Math.round(size * .3)}px">${got.length}/${CARDS.length}</b></span></span>`];
-    const show = got.slice(0, got.length > room - 1 ? room - 2 : room - 1);
+    el.hidden = false; el.dataset.screen = screen;
+    const cs = getComputedStyle(el), size = parseFloat(cs.getPropertyValue('--bs')) || 46, gap = 8, inner = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const per = Math.max(3, Math.floor((inner + gap) / (size + gap))), room = per * 2 - 2, left = CARDS.length - got.length;   // two rows at most, the same on every device
+    const show = got.slice(0, got.length > room ? room - 1 : room);
+    const items = [`<a href="#" class="bdg n seebook"><span>Badges<b>${got.length}/${CARDS.length}</b></span></a>`];
     show.forEach((c) => items.push(`<button type="button" class="bdg" data-badge="${c.id}" aria-label="${esc(c.name)}" title="${esc(c.name)}">${head(c)}</button>`));
-    if (got.length > show.length) items.push(`<span class="bdg q" style="font-size:${Math.round(size * .3)}px">+${got.length - show.length}</span>`);
-    else if (left) for (let k = 0; k < (got.length ? 1 : 2); k++) items.push(`<span class="bdg q" style="font-size:${Math.round(size * .4)}px" title="More to find">?</span>`);
-    el.dataset.screen = screen; el.hidden = false; el.innerHTML = items.join('');
-    [...el.children].forEach((c, n) => { const col = n < per ? 0 : 1, row = col ? n - per : n; c.style.width = c.style.height = size + 'px'; c.style.top = (top0 + row * (size + gap)) + 'px'; c.style[col ? 'right' : 'left'] = Math.round((m - size) / 2) + 'px'; });
+    if (got.length > show.length) items.push(`<a href="#" class="bdg q seebook">+${got.length - show.length}</a>`);
+    else if (left) items.push(`<span class="bdg q" title="More to find">?</span>`);
+    el.innerHTML = items.join('');
   }
   addEventListener('resize', () => dockUp(true));
+  document.addEventListener('click', (e) => { const t = e.target.closest && e.target.closest('.seebook'); if (!t) return; e.preventDefault(); if (screen !== 'home') home(); setTimeout(() => { const b = document.getElementById('book'); if (b && b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80); });
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-badge]'); if (!b) return; const c = CARDS.find((x) => x.id === b.dataset.badge); if (c) showCard(c); });
   const FRIENDS = () => { const got = S.cards.map((id) => CARDS.find((c) => c.id === id)).filter(Boolean).reverse(); if (!got.length) return ''; const show = got.slice(0, 5); return `<div class="friends" aria-label="Friends you have found"><small>My badges · ${got.length} of ${CARDS.length}</small><div class="frow">${show.map((c) => `<button type="button" class="fr" data-card="${c.id}" aria-label="${c.name}">${head(c)}</button>`).join('')}${got.length > show.length ? `<a href="#" class="fr more seebook">+${got.length - show.length}</a>` : ''}</div></div>`; };
   const LEGEND = () => LEVEL() + `<section class="keyrow" aria-label="What you collect">
-<div class="lg">${I.star}<div><b>Stars</b><span>1 for a right answer, 2 if you’re quick, and a few more for finishing. They only go up, and start again at each new level. Every 60 stars earns a new fox, cat or dog badge. <a href="#" class="seebook">See the sketchbook</a></span></div></div>
-<div class="lg">${I.heart}<div><b>Courage hearts</b><span>For getting it right after a miss, and for finishing a Chinese chat.${nextHeart() ? ' Reach <b>' + nextHeart() + '</b> to find a hidden fox, cat or dog.' : ''}</span></div></div>
+<div class="lg">${I.star}<div><b>Stars</b><span>1 for a right answer, 2 if you’re quick, and a few more for finishing. They only go up, and start again at each new level. Every 60 stars earns a new badge. <a href="#" class="seebook">See the sketchbook</a></span></div></div>
+<div class="lg">${I.heart}<div><b>Courage hearts</b><span>For getting it right after a miss, and for finishing a Chinese chat.${nextHeart() ? ' Reach <b>' + nextHeart() + '</b> to find a hidden badge.' : ''}</span></div></div>
 <div class="lg"><span class="chip daypow mini">${DAYPOW(worked())}</span><div><b>Days</b><span>Every day you practice counts, and the count never goes down.${nextMile() ? ' Reach <b>' + nextMile()[0] + '</b> for a prize.' : ''}${liveStreak() > 1 ? ' Now <b>' + liveStreak() + ' in a row</b>.' : ''}</span></div></div>
 </section>`;
   function home() {
@@ -389,10 +389,10 @@
 ${nextMile() && worked() ? `<p class="mile"><span>${nextMile()[0] - worked()} more day${nextMile()[0] - worked() === 1 ? '' : 's'} to your <b>${nextMile()[0]}-day prize</b></span></p>` : ''}
 <div class="steps">${PARTS.map((p) => `<div class="step ${d.parts[p[0]] ? 'done' : ''}"><b>${p[1]}</b><span>${p[2]}</span></div>`).join('')}</div>
 <div class="duo">${allDone ? `<div class="big math done"><b>Math</b><span>Done today ✓</span></div>` : `<button class="big math" id="go"><b>Math</b><span>${d.parts.f || d.parts.w ? 'Continue: ' + nextP[1] : 'Start today’s trail'}</span></button>`}${zh ? `<button class="big zh" id="zh"><b>中文 Chinese</b><span>${d.parts.z ? 'Done today ✓ Chat again?' : 'Chat with 小月 and 小白'}</span></button>` : ''}</div>${allDone ? `<div class="row">${PARTS.map((p) => `<button class="btn sm" data-bonus="${p[0]}">Bonus: ${p[1]}</button>`).join('')}</div>` : ''}
-</div><div class="scene">${scene()}<i class="comet"></i>${FRIENDS()}</div></section>${LEGEND()}
+</div><div class="scene">${scene()}<i class="comet"></i></div></section>${LEGEND()}
 <section class="card trail"><div class="row between"><h2 style="font-size:22px">Constellation trail</h2><span class="mute">Algebra I, ${S.alg.u} of ${ALG.length} constellations lit</span></div>${trailSVG()}
 <div class="cap"><b id="capN">${u.name}</b><div class="meter" aria-label="Progress in this unit"><i id="capM" style="width:${Math.min(100, us.pts / CLEAR * 100)}%"></i></div><span class="mute" id="capT">${S.alg.u >= ALG.length ? 'All lit' : Math.min(CLEAR, Math.floor(us.pts)) + ' of ' + CLEAR + ' to light it'}</span></div></section>
-<section class="card"><div class="row between" style="margin-bottom:12px"><div><h2 style="font-size:22px">Field sketchbook</h2><span class="mute">${S.cards.length} of ${CARDS.length} foxes, cats and dogs found</span></div>
+<section class="card" id="book"><div class="row between" style="margin-bottom:12px"><div><h2 style="font-size:22px">Field sketchbook</h2><span class="mute">${S.cards.length} of ${CARDS.length} badges found</span></div>
 <button class="btn gold sm" id="summon" ${due() || S.free ? '' : 'disabled'}>${due() || S.free ? 'Open a new badge (' + (due() + S.free) + ')' : 'Next badge in ' + toNext() + ' stars'}</button></div>
 <div class="cardrow">${CARDS.map((c) => S.cards.includes(c.id) ? `<button class="mini" data-card="${c.id}" aria-label="${c.name}">${head(c)}</button>` : `<div class="mini lock">?</div>`).join('')}</div></section>
 <div class="foot"><button id="snd">Sound: ${S.sound ? 'on' : 'off'}</button><button id="par">Parent view</button><button id="sck">Sound check</button><span id="cst" class="soft" style="margin-left:8px;font-size:13px"></span></div>`, 'home');
@@ -668,14 +668,14 @@ ${PRIZE()}${unitUp ? `<div class="tip"><b>New constellation lit: ${unitUp.star}.
   /* ---------- cards ---------- */
   function overlay(html) { const o = document.createElement('div'); o.className = 'ov'; o.innerHTML = '<div class="card center">' + html + '</div>'; document.body.appendChild(o); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); return o; }
   function showCard(c, fresh) {
-    const o = overlay(`${fresh ? '<span class="eyebrow">New in your sketchbook</span>' : ''}<div class="bigcard">${head(c)}</div><h2 style="font-size:28px">${c.name}</h2><p class="soft" style="margin:0">${c.fact}</p><div class="tip"><b>Drawing tip.</b> ${c.tip}</div><button class="btn primary">Close</button>`);
+    const o = overlay(`${fresh ? '<span class="eyebrow">New in your sketchbook</span>' : ''}<div class="bigcard">${head(c)}</div><h2 style="font-size:28px">${c.name}</h2><p class="soft" style="margin:0">${c.fact}</p>${c.tip ? `<div class="tip"><b>Drawing tip.</b> ${c.tip}</div>` : ''}<button class="btn primary">Close</button>`);
     $('button', o).onclick = () => { o.remove(); if (fresh) { if (screen === 'home') home(); else { const pb = $('.prize'); if (pb) pb.outerHTML = PRIZE(); } } };
   }
   addEventListener('click', (e) => { const t = e.target && e.target.closest ? e.target.closest('.claim, #cShards.gift') : null; if (t) { e.preventDefault(); summon(); } });
   function summon() {
-    const left = CARDS.filter((c) => !S.cards.includes(c.id)); if (!left.length) return overlay('<h2>The sketchbook is full.</h2><p class="soft">Every fox, cat and dog has been found. More are on the way.</p>');
+    const left = CARDS.filter((c) => !S.cards.includes(c.id)); if (!left.length) return overlay('<h2>The sketchbook is full.</h2><p class="soft">Every badge has been found. More are on the way.</p>');
     if (S.free) S.free--; else if (due() > 0) { S.spent++; S.shards = Math.max(0, (S.life || 0) - S.spent * COST); } else return;
-    const c = pick(left); S.cards.push(c.id); save(); hud(); showCard(c, true); bigBurst(); sound('big');
+    const fresh2 = left.filter((x) => x.svg), c = pick(fresh2.length ? fresh2 : left); S.cards.push(c.id); save(); hud(); showCard(c, true); bigBurst(); sound('big');
   }
 
   /* ---------- Chinese corner plug-in ---------- */

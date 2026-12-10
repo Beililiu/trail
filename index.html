@@ -283,16 +283,17 @@ header.top,.top{background:linear-gradient(180deg,rgba(22,60,128,.9),rgba(26,70,
 @media (max-width:480px){.payburst{width:120px;height:120px}.payburst b{font-size:46px}}
 @media (prefers-reduced-motion:reduce){.payburst,.payburst::before{animation:none}.payfly{display:none}}
 /* badge collection: round badges pinned in the open space beside the page box, from the top left downward */
-#dock{position:fixed;inset:0;z-index:3;pointer-events:none}
+#dock{position:relative;z-index:1;max-width:1040px;margin:0 auto;padding:12px max(4vw,16px) 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;--bs:50px}
 #dock[hidden]{display:none}
-.bdg{position:absolute;pointer-events:auto;border-radius:50%;overflow:hidden;border:3px solid #ffd45e;background:#17408f;padding:0;cursor:pointer;box-shadow:0 3px 10px rgba(5,15,50,.5);display:grid;place-items:center;animation:bdgbob 4s ease-in-out infinite}
+#dock+main{padding-top:14px}
+.bdg{flex:none;width:var(--bs);height:var(--bs);border-radius:50%;overflow:hidden;border:3px solid #ffd45e;background:#17408f;padding:0;cursor:pointer;box-shadow:0 3px 10px rgba(5,15,50,.5);display:grid;place-items:center;animation:bdgbob 4s ease-in-out infinite;text-decoration:none}
 .bdg:nth-child(odd){animation-delay:-2s}
 .bdg svg{width:100%;height:100%;display:block}
-.bdg.q{border-style:dashed;border-color:rgba(255,255,255,.55);background:rgba(20,50,120,.45);color:#fff;font-weight:800;animation:none;cursor:default;box-shadow:none}
-.bdg.n{border:0;border-radius:999px;background:rgba(12,30,80,.72);color:#ffe9a8;font-weight:800;line-height:1.05;text-align:center;animation:none;cursor:default;box-shadow:none;overflow:visible}
-.bdg.n b{display:block;color:#fff}
+.bdg.q{border-style:dashed;border-color:rgba(255,255,255,.6);background:rgba(20,50,120,.5);color:#fff;font-weight:800;font-size:calc(var(--bs)*.34);animation:none;box-shadow:none}
+.bdg.n{border:0;background:rgba(12,30,80,.75);color:#ffe9a8;font-weight:800;font-size:calc(var(--bs)*.19);line-height:1.05;text-align:center;animation:none;box-shadow:none}
+.bdg.n b{display:block;color:#fff;font-size:calc(var(--bs)*.28)}
 @keyframes bdgbob{50%{transform:translateY(-3px)}}
-@media(min-width:700px){main{padding-left:max(4vw,66px);padding-right:max(4vw,66px)}.friends{display:none}}
+@media(max-width:480px){#dock{--bs:40px;gap:8px;padding-top:10px}}
 @media(prefers-reduced-motion:reduce){.bdg{animation:none}}
 </style>
 </head>
@@ -308,12 +309,13 @@ header.top,.top{background:linear-gradient(180deg,rgba(22,60,128,.9),rgba(26,70,
   <span class="chip" id="cHearts" title="Courage hearts: earned for trying again"></span>
   <span class="chip daypow" id="cStreak" title="Days practiced"></span>
 </header>
-<main id="app"></main>
 <div id="dock" hidden></div>
+<main id="app"></main>
 <canvas id="fx"></canvas>
 <div id="tt"></div>
 <script src="gen.js"></script>
 <script src="art.js"></script>
+<script src="badges.js"></script>
 <script src="chinese.js"></script>
 <script src="app.js"></script>
 <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); }); }</script>
