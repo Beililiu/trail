@@ -51,16 +51,17 @@
   const cloudOn = () => CLOUD.pid.charAt(0) !== '_' && cHost() && !!famCode();
   const cUrl = (q) => 'https://firestore.googleapis.com/v1/projects/' + CLOUD.pid + '/databases/(default)/documents/trails/' + fam + (q ? '?' + q : '');
   const cNum = (f) => +(f && (f.integerValue || f.doubleValue)) || 0;
+  const tfetch = (u, o) => { let c = null, t = 0; try { c = new AbortController(); t = setTimeout(() => c.abort(), 12000); } catch (e) { } return fetch(u, Object.assign({}, o, c ? { signal: c.signal } : {})).then((r) => { clearTimeout(t); return r; }, (e) => { clearTimeout(t); throw e; }); };
   async function cGet(light) {
-    const r = await fetch(cUrl(light ? 'mask.fieldPaths=ts&mask.fieldPaths=life' : ''), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw new Error('get ' + r.status);
+    const r = await tfetch(cUrl(light ? 'mask.fieldPaths=ts&mask.fieldPaths=life' : ''), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw new Error('get ' + r.status);
     const f = (await r.json()).fields || {}; return { ts: cNum(f.ts), life: cNum(f.life), json: f.json ? f.json.stringValue : '' };
   }
   async function cPut() {
-    const r = await fetch(cUrl(''), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { ts: { integerValue: String(S.ts) }, life: { integerValue: String(Math.round(S.life || 0)) }, json: { stringValue: JSON.stringify(S) } } }) });
+    const r = await tfetch(cUrl(''), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { ts: { integerValue: String(S.ts) }, life: { integerValue: String(Math.round(S.life || 0)) }, json: { stringValue: JSON.stringify(S) } } }) });
     if (!r.ok) throw new Error('put ' + r.status);
   }
   const cHas = () => (S.life || 0) > 0 || S.placed;
-  const cShow = () => { try { const e = document.getElementById('cst'); if (e) e.textContent = !cloudOn() ? '' : cState === 'ok' ? 'Saved online ✓' : cState === 'offline' ? 'Offline: saved on this device, will sync later' : 'Checking online copy…'; } catch (e) { } };
+  const cShow = () => { try { const e = document.getElementById('cst'); if (e) e.textContent = !cloudOn() ? '' : cState === 'ok' ? 'Saved online ✓' : cState === 'offline' ? 'Saved on this device ✓ It will join the online copy when the internet is back' : 'Checking online copy…'; } catch (e) { } };
   function cSoon() { clearTimeout(cT); cT = setTimeout(cPush, 3000); }
   function cTake(c) { // bring the online copy in; combine when this device has changes the online copy has not seen
     const o = fix(JSON.parse(c.json)), mine = (S.ts || 0) > (S.sy || 0) && cHas();
@@ -189,7 +190,7 @@
   const media = () => { try { if (!S.sound) { if (hush) hush.pause(); return; } if (!hush) { hush = new Audio(SIL); hush.loop = true; hush.setAttribute('playsinline', ''); hush.volume = 1; } if (hush.paused) { const pr = hush.play(); if (pr && pr.catch) pr.catch(() => { }); } } catch (e) { } };
   const wake = () => { media(); try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = .0001; o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .03); } catch (e) { } };
   ['pointerdown', 'touchend', 'click', 'keydown'].forEach((ev) => addEventListener(ev, wake, { passive: true }));
-  const BUILD = 'Dec 10 · 05:55';
+  const BUILD = 'Dec 11 · 14:10';
   // a loud test beep as a plain audio clip (the kind of sound a muted iPad still plays)
   const beepURI = () => { const sr = 8000, n = sr * .7 | 0, b = new Uint8Array(44 + n * 2), dv = new DataView(b.buffer), W = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
     W(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); W(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); W(36, 'data'); dv.setUint32(40, n * 2, true);
@@ -395,7 +396,7 @@ ${nextMile() && worked() ? `<p class="mile"><span>${nextMile()[0] - worked()} mo
 <section class="card" id="book"><div class="row between" style="margin-bottom:12px"><div><h2 style="font-size:22px">Field sketchbook</h2><span class="mute">${S.cards.length} of ${CARDS.length} badges found</span></div>
 <button class="btn gold sm" id="summon" ${due() || S.free ? '' : 'disabled'}>${due() || S.free ? 'Open a new badge (' + (due() + S.free) + ')' : 'Next badge in ' + toNext() + ' stars'}</button></div>
 <div class="cardrow">${CARDS.map((c) => S.cards.includes(c.id) ? `<button class="mini" data-card="${c.id}" aria-label="${c.name}">${head(c)}</button>` : `<div class="mini lock">?</div>`).join('')}</div></section>
-<div class="foot"><button id="snd">Sound: ${S.sound ? 'on' : 'off'}</button><button id="par">Parent view</button><button id="sck">Sound check</button><span id="cst" class="soft" style="margin-left:8px;font-size:13px"></span></div>`, 'home');
+<div class="foot"><button id="snd">Sound: ${S.sound ? 'on' : 'off'}</button><button id="par">Parent view</button><button id="sck">Sound check</button><span id="cst" class="soft" style="margin-left:8px;font-size:13px"></span><span id="ost" class="soft" style="display:block;width:100%;font-size:13px;margin-top:6px"></span></div>`, 'home');
     paintScene($('.scn')); cShow();
     setTimeout(checkMiles, 500);
     const go = $('#go'); if (go) go.onclick = () => { sound('tap'); startNext(); };
@@ -422,22 +423,32 @@ ${nextMile() && worked() ? `<p class="mile"><span>${nextMile()[0] - worked()} mo
     set(`<section class="hero"><div class="heroL"><span class="eyebrow">Welcome</span><h1>A short walk under the evening sky.</h1>
 <p class="say">I’m Huli. Before we set off, I’d like to see what you already know so the trail starts in the right place. It takes about five minutes and it is not a test. Just give each one your best try.</p>
 <div class="duo"><button class="big math" id="go"><b>Math</b><span>Find my starting point</span></button>${window.ChineseCorner ? `<button class="big zh" id="zh"><b>中文 Chinese</b><span>Chat with 小月 and 小白</span></button>` : ''}</div></div>
-<div class="scene">${scene()}<i class="comet"></i></div></section>${LEGEND()}<div class="foot"><button id="par">Parent view</button><button id="sck">Sound check</button><span id="cst" class="soft" style="margin-left:8px;font-size:13px"></span></div>`, 'home');
+<div class="scene">${scene()}<i class="comet"></i></div></section>${LEGEND()}<div class="foot"><button id="par">Parent view</button><button id="sck">Sound check</button><span id="cst" class="soft" style="margin-left:8px;font-size:13px"></span><span id="ost" class="soft" style="display:block;width:100%;font-size:13px;margin-top:6px"></span></div>`, 'home');
     paintScene($('.scn')); $('#go').onclick = placement; $('#par').onclick = pinGate; if ($('#zh')) $('#zh').onclick = openZh;
   }
 
   /* ---------- session flow ---------- */
+  /* Tricky ones: kinds of question she recently missed or needed Teach me for. Two or three of them open the next day's
+     warm-up and algebra with new numbers, in place of regular questions, so the session stays the same length. */
+  const tricky = () => { if (!S.tricky) { S.tricky = []; (S.miss || []).slice(0, 12).reverse().forEach((m) => { const n = String(m.t || '').replace(' (review)', ''), s = SK.find((x) => x.name === n), u = ALG.find((x) => x.name === n); if (s || u) trickyAdd(s ? s.id : u.id, s ? 'w' : 'a', m.d); }); } return S.tricky; };
+  function trickyAdd(id, k, d) { const t = (S.tricky || (S.tricky = [])).filter((x) => x.id !== id); t.unshift({ id, k, d: d || today() }); S.tricky = t.slice(0, 12); }
   function startNext() { const d = day(), p = PARTS.find((q) => !d.parts[q[0]]); if (!p) return home(); runPart(p[0], false); }
   function runPart(p, bonus) {
     if (p === 'f') return sprint(bonus);
     if (p === 'w') {
       const order = SK.map((s) => ({ s, w: Math.random() + (skS(s.id).n ? 1 - skS(s.id).ok / skS(s.id).n : .6) })).sort((a, b) => b.w - a.w).slice(0, 3).map((o) => o.s);
-      return runRound({ kind: 'w', bonus, title: 'Warm-up', items: shuffle(order).map((s) => ({ g: s.g[skS(s.id).lv - 1], id: s.id, name: s.name, sk: true })) });
+      const wi = shuffle(order).map((s) => ({ g: s.g[skS(s.id).lv - 1], id: s.id, name: s.name, sk: true }));
+      const tw = tricky().filter((x) => x.k === 'w' && x.d !== today()).map((x) => SK.find((s) => s.id === x.id)).filter(Boolean)[0];
+      if (tw) { const at = wi.findIndex((x) => x.id === tw.id); if (at >= 0) wi.splice(at, 1); else wi.pop(); wi.unshift({ g: tw.g[skS(tw.id).lv - 1], id: tw.id, name: tw.name, sk: true, tricky: true }); }
+      return runRound({ kind: 'w', bonus, title: 'Warm-up', items: wi });
     }
     const ui = Math.min(S.alg.u, ALG.length - 1), u = ALG[ui], st = unS(u.id), items = [];
     for (let i = 0; i < 4; i++) { const lv = i === 0 ? Math.max(1, st.lv - 1) : st.lv; items.push({ g: u.g[lv - 1], id: u.id, name: u.name, lv }); }
     if (ui > 0) { const r = ALG[ri(0, ui - 1)]; items.splice(2, 0, { g: r.g[ri(1, 2)], id: r.id, name: r.name + ' (review)', lv: 2, review: true }); }
     else items.push({ g: u.g[st.lv - 1], id: u.id, name: u.name, lv: st.lv });
+    tricky().filter((x) => x.k === 'a' && x.d !== today()).map((x) => ALG.findIndex((q) => q.id === x.id)).filter((n) => n >= 0 && n <= ui).slice(0, 2).forEach((n, j) => {
+      const r = ALG[n], cur = n === ui, lv = cur ? st.lv : Math.min(2, unS(r.id).lv || 1); items[j] = { g: r.g[lv - 1], id: r.id, name: r.name, lv, review: !cur, tricky: true };
+    });
     runRound({ kind: 'a', bonus, title: 'Algebra: ' + u.name, items });
   }
   function finishPart(p, bonus, res) {
@@ -538,8 +549,8 @@ ${PRIZE()}${unitUp ? `<div class="tip"><b>New constellation lit: ${unitUp.star}.
     function showQ() {
       const it = items[i], q = toChoices(it.g()); let tries = 0, hints = 0, buf = '', sel = -1, done = false, saw = false; const t0 = Date.now(), wrongs = [];
       set(`<section class="glass"><div class="rhead" style="margin-bottom:14px"><h2>${esc(cfg.title)}</h2><div class="dots">${items.map((_, j) => `<i class="${j < i ? marks[j] ? 'ok' : 'try' : j === i ? 'now' : ''}"></i>`).join('')}</div><button class="btn sm" id="quit">Leave</button></div>
-<div class="rgrid"><div><div class="guide"><div class="gface">${yuzu}</div><div class="bubble" id="bub">${place ? pick(['Give it a go!', 'Your turn!', 'Try this one!', 'Next up!']) : it.twin ? 'A twin of that tricky one. You’ve got this!' : i === 0 ? 'Here we go! Hints are free.' : pick(['Next one!', 'Your turn!', 'Try this one!', 'Here’s another!', 'Ready? Go!'])}</div></div>
-<div class="card qcard"><button type="button" class="btn sm sjump" id="sj">✎ Scratch pad</button><span class="qtag">${esc(it.name)}${it.twin ? ' · second chance' : ''}</span><div class="qtext">${q.q}</div>${q.note ? `<span class="mute">${q.note}</span>` : ''}<div id="hints" style="display:flex;flex-direction:column;gap:8px"></div></div>
+<div class="rgrid"><div><div class="guide"><div class="gface">${yuzu}</div><div class="bubble" id="bub">${place ? pick(['Give it a go!', 'Your turn!', 'Try this one!', 'Next up!']) : it.twin ? 'A twin of that tricky one. You’ve got this!' : it.tricky ? 'This kind tricked you before. <b>Teach me</b> is right here if you want it!' : i === 0 ? 'Here we go! Hints are free.' : pick(['Next one!', 'Your turn!', 'Try this one!', 'Here’s another!', 'Ready? Go!'])}</div></div>
+<div class="card qcard"><button type="button" class="btn sm sjump" id="sj">✎ Scratch pad</button><span class="qtag">${esc(it.name)}${it.twin ? ' · second chance' : it.tricky ? ' · tricky one from before' : ''}</span><div class="qtext">${q.q}</div>${q.note ? `<span class="mute">${q.note}</span>` : ''}<div id="hints" style="display:flex;flex-direction:column;gap:8px"></div></div>
 <div class="acol" style="margin-top:12px">${q.kind === 'mc' ? `<div class="choices${q.ch.some((c) => plain(c).length > 9) ? ' long' : ''}">${q.ch.map((c, j) => `<button type="button" class="choice" data-j="${j}">${c}</button>`).join('')}</div>` : `<div class="ans" id="ans"></div>${padHTML(false)}`}
 <div class="acts"><button class="btn" id="hb" ${place ? 'style="visibility:hidden"' : ''}>Hint</button><button class="btn primary" id="go">Check</button></div></div></div>
 <div class="rcol"><div class="scratch" id="scr"><div class="shead"><b>Scratch pad</b><span style="margin-left:auto"></span><button type="button" class="btn sm" id="sUndo">Undo</button><button type="button" class="btn sm" id="sEr">Eraser</button><button type="button" class="btn sm" id="sCl">Clear</button><button type="button" class="btn sm" id="sBig">Bigger</button><button type="button" class="btn sm sjump" id="sq">↑ Question</button></div><canvas id="scv"></canvas></div><div id="teach"></div></div></section>`, 'round');
@@ -563,10 +574,12 @@ ${PRIZE()}${unitUp ? `<div class="tip"><b>New constellation lit: ${unitUp.star}.
       };
       const tEnd = () => { if (tOpen) { tN = q.s.length; tDraw(); } };
       const toTeach = () => { hb.innerHTML = '<span class="tbulb">💡</span> Teach me <small>show me how</small>'; hb.classList.add('teachb'); hb.parentNode.classList.add('tm'); };
+      if (it.tricky && !place) toTeach();
       const steps = () => { saw = true; if (tOpen) return tEnd(); $('#hints').insertAdjacentHTML('beforeend', `<div class="stepsbox"><b>Step by step</b><ol>${q.s.map((s) => '<li>' + s + '</li>').join('')}</ol></div>`); };
       const record = (first, ok) => {
         const d = day(); d.q++; if (first) d.ok++; d.secs += Math.min(Math.round((Date.now() - t0) / 1000), 150); marks[i] = first; res.q++; if (first) res.first++;
         if (place) return;
+        if (!it.twin) { if (!first || saw) trickyAdd(it.id, it.sk ? 'w' : 'a'); else if (it.tricky) S.tricky = tricky().filter((x) => x.id !== it.id); }
         const st = it.sk ? skS(it.id) : unS(it.id); st.n++;
         if (first) { st.ok++; st.run++; if (st.run >= 3 && st.lv < 3 && !it.review) { st.lv++; st.run = 0; } } else { st.run = 0; if (!ok && st.lv > 1 && !it.review) st.lv--; }
         if (!it.sk && !it.review) st.pts += first ? (it.lv || 1) : ok ? .5 : 0;
@@ -773,6 +786,7 @@ ${zsum ? `<section class="card sec"><h3>${esc(z.title || 'Chinese corner')}</h3>
     o.spent = Math.max(spentOf(a), spentOf(b));
     o.streak = (a.streak.last || '') >= (b.streak.last || '') ? a.streak : b.streak; o.streak.best = Math.max(a.streak.best, b.streak.best);
     o.sprint = { best: a.sprint.best && b.sprint.best ? Math.min(a.sprint.best, b.sprint.best) : a.sprint.best || b.sprint.best, runs: Math.max(a.sprint.runs, b.sprint.runs) };
+    { const tk = new Set(); o.tricky = [...(a.tricky || []), ...(b.tricky || [])].sort((x, y) => y.d < x.d ? -1 : 1).filter((x) => !tk.has(x.id) && tk.add(x.id)).slice(0, 12); }
     const seen = new Set(); o.miss = [...a.miss, ...b.miss].filter((m) => { const k = m.d + m.q + m.y; if (seen.has(k)) return false; seen.add(k); return true; }).sort((x, y) => y.d < x.d ? -1 : 1).slice(0, 40);
     o.miles = Object.assign({}, a.miles, b.miles); o.hmiles = Object.assign({}, a.hmiles, b.hmiles); o.smiles = Object.assign({}, a.smiles, b.smiles);
     o.pin = a.pin || b.pin; o.zh = JSON.stringify(older.zh || {}).length > JSON.stringify(newer.zh || {}).length ? older.zh : newer.zh;

@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Shippori+Mincho:wght@700;800&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Shippori+Mincho:wght@700;800&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* One visual world, dusk only (single theme by choice).
    LAYOUT: a twilight sky fills the page; one centred column up to 1040px; the practice screen is two panes
@@ -317,6 +317,36 @@ header.top,.top{background:linear-gradient(180deg,rgba(22,60,128,.9),rgba(26,70,
 <script src="badges.js"></script>
 <script src="chinese.js"></script>
 <script src="app.js"></script>
-<script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); }); }</script>
+<script>
+(function () {
+  var AV = 'trail-audio-az2', st = { n: 0, total: 0, done: false, ok: 'caches' in window && 'serviceWorker' in navigator };
+  function show() { var e = document.getElementById('ost'); if (!e) return; e.textContent = !st.ok ? '' : st.done ? 'Ready to use without internet ✓' : st.total ? 'Getting ready for use without internet: ' + st.n + ' of ' + st.total + ' voice clips saved' : ''; }
+  setInterval(show, 1500); window.TrailOffline = st;
+  if (!st.ok) return;
+  addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () { });
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
+    setTimeout(fill, 2500);
+  });
+  addEventListener('online', function () { if (!st.done) fill(); });
+  var busy = false;
+  function fill() {
+    if (busy) return; busy = true;
+    caches.open(AV).then(function (k) {
+      return k.match('zh-audio/list.json').then(function (old) {
+        return fetch('zh-audio/list.json').then(function (r) { if (!r.ok) throw 0; k.put('zh-audio/list.json', r.clone()); return r.json(); }).catch(function () { if (old) return old.json(); throw 0; });
+      }).then(function (list) {
+        st.total = list.length;
+        return k.keys().then(function (keys) {
+          var have = {}; keys.forEach(function (q) { have[q.url.split('/').pop().split('?')[0]] = 1; });
+          var todo = list.filter(function (f) { return !have[f]; }); st.n = list.length - todo.length; var fails = 0;
+          function one() { var f = todo.shift(); if (!f || fails > 20) return Promise.resolve(); return fetch('zh-audio/' + f).then(function (r) { if (!r.ok) throw 0; return k.put('zh-audio/' + f, r); }).then(function () { st.n++; }, function () { fails++; }).then(one); }
+          return Promise.all([one(), one(), one(), one(), one(), one()]).then(function () { st.done = st.n >= st.total; });
+        });
+      });
+    }).catch(function () { }).then(function () { busy = false; show(); if (!st.done) setTimeout(fill, 60000); });
+  }
+})();
+</script>
 </body>
 </html>
